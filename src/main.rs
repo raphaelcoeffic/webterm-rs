@@ -9,20 +9,18 @@ mod handler;
 mod term;
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<(), std::io::Error> {
     let app = Router::new()
         .route("/ws", get(ws_handler))
         .nest_service("/", ServeDir::new("."));
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080")
-        .await
-        .unwrap();
+    let addr = "localhost:8080";
+    let listener = tokio::net::TcpListener::bind(addr).await?;
 
-    println!("Server starting on http://127.0.0.1:8080");
+    println!("Server starting on http://{addr}");
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
     .await
-    .unwrap();
 }
