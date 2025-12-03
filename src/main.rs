@@ -1,6 +1,11 @@
+use std::net::SocketAddr;
+
 use axum::{
     Router,
-    extract::ws::{Message, WebSocket, WebSocketUpgrade},
+    extract::{
+        ConnectInfo,
+        ws::{Message, WebSocket, WebSocketUpgrade},
+    },
     response::IntoResponse,
     routing::get,
 };
@@ -22,16 +27,23 @@ async fn main() {
         .unwrap();
 
     println!("Server starting on http://127.0.0.1:8080");
-    axum::serve(listener, app).await.unwrap();
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .unwrap();
 }
 
-async fn ws_handler(ws: WebSocketUpgrade) -> impl IntoResponse {
-    ws.on_upgrade(handle_socket)
+async fn ws_handler(
+    ws: WebSocketUpgrade,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> impl IntoResponse {
+    ws.on_upgrade(move |socket| handle_socket(socket, addr))
 }
 
-async fn handle_socket(socket: WebSocket) {
-    println!("WebSocket connection established");
-
+async fn handle_socket(socket: WebSocket, who: SocketAddr) {
+    println!("WebSocket connection from {}", who);
     let pty = match AsyncTerminal::new("/bin/bash").await {
         Err(err) => {
             eprintln!("Error spawning shell: {}", err);
@@ -82,5 +94,5 @@ async fn handle_socket(socket: WebSocket) {
         }
     }
 
-    println!("WebSocket connection closed");
+    println!("WebSocket connection from {who} closed");
 }
